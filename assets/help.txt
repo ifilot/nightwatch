@@ -79,7 +79,7 @@ F2                  Choose display mode; R toggles remembering it.
 Ctrl-S              Choose the panel's sorting order.
 Ctrl-O              Open a DOS shell; EXIT returns to Nightwatch.
 Ctrl-W              Save mode, paths and sorting to NIGHT.CFG.
-Ctrl-T              Storage tests: quick, long, verify, cleanup.
+Ctrl-T              Storage tests: Q quick, L long, R copy, V, C.
 Storage tests keep manifests and logs on another drive.
 After a safe unmount/reboot, verify the saved manifest.
 Failed/cancelled test files remain available for inspection.

@@ -109,7 +109,17 @@ enum {
     ST_DIRFILE,
     ST_CREATEDIR,
     ST_UICREATEDIR,
-    ST_UICREATEKEY
+    ST_UICREATEKEY,
+    ST_UIREG,
+    ST_DASHREG,
+    ST_DASHFIXTURE,
+    ST_DASHRESUME,
+    ST_DASHABANDON,
+    ST_DASHCOPY,
+    ST_DASHMOVE,
+    ST_REGMEM,
+    ST_REGSEARCH,
+    ST_REGCOPY
 };
 char *storage_label(char *out, unsigned index);
 #ifdef NW_HOST
@@ -162,7 +172,7 @@ static const char *storage_messages[] = {
     "Create storage test file",
     "Open storage test file",
     "Storage integrity test",
-    "Q quick | L long | V verify saved test | C clean up",
+    "Q quick | L long | R copy regression | V verify | C clean up",
     "Target directory (a fresh test folder will be created)",
     "Local manifest/log directory ON ANOTHER DRIVE",
     "Random seed (decimal, 0 to 4294967295)",
@@ -221,6 +231,16 @@ static const char *storage_messages[] = {
     "Create folder",
     "Create this folder and any missing parents?",
     "Y = create folders; any other key = cancel",
+    "Run copy regression, 256 searches and 257 folder removals?",
+    "COPY REGRESSION",
+    "Create test trees",
+    "Resume 256 searches",
+    "Abandon 32 searches",
+    "Copy 57 files recursively",
+    "Move 257 subdirectories",
+    "Insufficient memory for 256 searches",
+    "Directory search lost or returned the wrong entry",
+    "Incomplete recursive copy or move",
 };
 #endif
 #else

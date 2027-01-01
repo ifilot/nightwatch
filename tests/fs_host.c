@@ -212,6 +212,8 @@ int fs_next(FsSearch *search, Entry *e)
     HostSearch *h = search->handle;
     struct dirent *item;
     char path[NW_PATH];
+    /* A lost DOS search can look like normal end of directory. */
+    if (fault("early-end", h->path)) return 0;
     if (fault("enumerate", h->path)) { fs_error("Read directory"); return -1; }
     while ((item = readdir(h->dir)) != NULL) {
         if (!strcmp(item->d_name, ".") || !strcmp(item->d_name, "..")) continue;

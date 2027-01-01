@@ -1,12 +1,13 @@
 # Storage integrity tests
 
-Press **Ctrl-T**, then **Q** for quick, **L** for long, **V** to verify an
-existing test, or **C** to clean up a recorded test. This feature is intended
+Press **Ctrl-T**, then **Q** for quick, **L** for long, **R** for copy
+regression, **V** to verify an existing test, or **C** to clean up a recorded
+test. This feature is intended
 for testing a Slot-otter SD card through OTTERSD, using ordinary DOS file calls.
 It also runs against other writable DOS drives. It performs no raw-sector I/O,
 formatting, driver installation or automatic unmounting.
 
-## Profiles
+## Quick and Long profiles
 
 | Profile | Stream file | Boundary files | Directory entries | Mutation cycles |
 | --- | ---: | ---: | ---: | ---: |
@@ -33,10 +34,44 @@ stream. Different file identities and offsets help expose stale or misdirected
 writes. Zero/FF files supplement the pseudorandom data. The generator is intended
 for reproducible testing, not cryptographic use.
 
+## Copy regression
+
+Press **Ctrl-T**, **R** to run only the copy and directory checks. Use a short
+target path such as `S:\` and a local log folder such as `C:\TESTLOG`. The
+profile creates hundreds of directories. Allow space for over 600 clusters
+at peak, plus directory growth. Large cluster sizes can make this a substantial
+allocation even though file contents total about 56 KiB.
+
+![VGA dashboard after a successful copy regression](screenshots/regression-result-vga.png)
+
+1. Nightwatch creates the original 54 numbered files and three nested files
+   under `SRC`, plus a 16-level tree with 241 empty leaf directories under
+   `IN`. It adds temporary names to test the directory searches.
+2. It starts searches in 256 distinct directories, saves each position in
+   far memory, then resumes them out of order. Each must return the expected
+   remaining entry and end cleanly.
+3. It abandons 32 searches in the current process with an entry still pending.
+   Slot-otter's separate HWRT utility also tests a child process exiting.
+4. It runs Nightwatch's normal recursive copy into `DST`. The source and
+   destination must each contain 57 files and 28,274 bytes.
+5. It removes the search probes and prepares matching destination directories
+   in `OUT`. This forces the normal move operation to walk the tree. On FAT,
+   the root search resumes at `TAIL.DAT` after 257 subdirectory removals.
+6. It checks the directory names, types and counts, including the empty
+   leaves. It compares all 115 files against the expected contents and exact
+   lengths. The original copy data is fixed. The seed controls the 513-byte
+   `TAIL.DAT`.
+
+**Ctrl-T**, **V** repeats the directory and byte checks from the saved plan
+after reboot. It does not rerun writes or moves. **Ctrl-T**, **C** handles
+completed or interrupted runs after an ownership and contents check.
+Regression manifests use `NWSTEST2`. Quick and Long continue to use
+`NWSTEST1` and their existing manifests remain usable.
+
 ## Running a new test
 
 1. Install OTTERSD with writable access and open its drive in Nightwatch.
-2. Press Ctrl-T and Q or L, then confirm the target directory.
+2. Press Ctrl-T and Q, L or R, then confirm the target directory.
 3. Choose a **local manifest/log directory on another drive**. For
    example, target `S:\` and logs in `C:\TESTLOG`. The default local directory
    is Nightwatch's startup directory. The guard compares DOS drive letters; choose
@@ -59,7 +94,7 @@ manifest path. Each operation gets a new local `.L00` through `.L99` log.
 The first lines record the plan version, profile, seed and target path; the
 remaining lines identify operations, the result and any first failure.
 
-Data files live under `DATA\NEST`; directory-growth files live under `GROW`.
+For Quick and Long, data files live under `DATA\NEST`; directory-growth files live under `GROW`.
 All files are closed before a separate verification pass. Boundary and growth
 files are read in reverse creation order. The test then deletes alternate
 small files, recreates them with different contents, and checks all survivors.
@@ -139,4 +174,5 @@ validate DOS operation, not physical Slot-otter electrical behavior.
 Run `python3 tools/storage_screenshots.py` to build a disposable scripted
 navigator and capture a real quick-test run in VGA. Running/completed dashboard
 PNGs are written under `build/screenshots/`; capture hooks are present only in
-the staged test sources. The public executable contains no screenshot hooks.
+the staged test sources. Use `python3 tools/storage_screenshots.py --regression` for the copy profile.
+The public executable contains no screenshot hooks.

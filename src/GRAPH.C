@@ -488,12 +488,15 @@ static void buttons(void)
     char key[4];
     video_rect(0, button_y, 640, video_font_height + 2, mono ? 15 : 7);
     line(0, button_y, 640, muted);
+    /* 65 characters at the widest advance plus 12 pixels per command
+     * fill 640 pixels. Keep the key positions stable across adapters. */
+    x = 4;
     for (i = 0; i < 10; ++i) {
-        x = i * 64 + 2;
-        sprintf(key, "%d", i + 1);
+        sprintf(key, "F%d", i + 1);
         advance = strlen(key) * video_font_width;
         video_label(x, button_y + 1, key, 15, mono ? 0 : 1, 0);
-        video_label(x + advance + 1, button_y + 1, actions[i], ink, mono ? 15 : 7, 0);
+        video_label(x + advance + 4, button_y + 1, actions[i], ink, mono ? 15 : 7, 0);
+        x += 8 * (strlen(key) + strlen(actions[i])) + 12;
     }
 }
 static void chrome(void)

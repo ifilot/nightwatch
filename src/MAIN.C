@@ -230,9 +230,11 @@ static void draw(void)
         video_clear(COLOR_NORMAL);
         video_fill(0, video_rows - 1, 80, ' ', COLOR_BAR);
         for (i = 0; i < 10; ++i) {
-            sprintf(line, "%2d", i + 1);
-            video_text(i * 8, video_rows - 1, line, COLOR_KEY);
-            video_text(i * 8 + 2, video_rows - 1, actions[i], COLOR_BAR);
+            /* Give F8 Delete one extra column. F10 Quit ends at column 80. */
+            int x = i * 8 + (i >= 8);
+            sprintf(line, "F%d", i + 1);
+            video_text(x, video_rows - 1, line, COLOR_KEY);
+            video_text(x + strlen(line), video_rows - 1, actions[i], COLOR_BAR);
         }
     }
     if (full || focus) {
@@ -1553,9 +1555,10 @@ static void storage_menu(void)
     dialog(storage_label(title, ST_UITITLE), storage_label(line, ST_UIMENU), MODAL_ICON(ICON_STORAGE, ICON_DRIVE));
     modal_flush(); k = key_read();
     if (k >= 'A' && k <= 'Z') k += 'a' - 'A';
-    if (k != 'q' && k != 'l' && k != 'v' && k != 'c') return;
-    if (k == 'q' || k == 'l') {
-        extended = k == 'l'; strcpy(target, panes[active].path); strcpy(local, startup);
+    if (k != 'q' && k != 'l' && k != 'r' && k != 'v' && k != 'c') return;
+    if (k == 'q' || k == 'l' || k == 'r') {
+        extended = k == 'r' ? STORAGE_REGRESSION : k == 'l';
+        strcpy(target, panes[active].path); strcpy(local, startup);
         if (!prompt(storage_label(line, ST_UITARGET), target, sizeof(target)) ||
             !prompt(storage_label(line, ST_UILOCAL), local, sizeof(local))) return;
         sprintf(seed_text, "%lu", (unsigned long)time(NULL) & 0xffffffffUL);
@@ -1566,7 +1569,7 @@ static void storage_menu(void)
         if (toupper(target[0]) == toupper(local[0])) {
             notice(storage_label(line, ST_OTHERDRIVE)); return;
         }
-        if (!confirm(storage_label(line, extended ? ST_UILONG : ST_UIQUICK))) return;
+        if (!confirm(storage_label(line, k == 'r' ? ST_UIREG : extended ? ST_UILONG : ST_UIQUICK))) return;
         /* Collect both approvals before creating either directory tree. */
         if ((target_missing && !storage_create_confirm(target)) ||
             (local_missing && !storage_create_confirm(local))) return;
@@ -1583,7 +1586,7 @@ static void storage_menu(void)
     }
     progress_path[0] = 0; force_progress = 1; storage_progress = storage_ui;
     storage_started = (unsigned long)biostime(0, 0L); storage_paint_stage = 65535U;
-    if (k == 'q' || k == 'l') ok = storage_start(target, local, extended, seed, manifest);
+    if (k == 'q' || k == 'l' || k == 'r') ok = storage_start(target, local, extended, seed, manifest);
     else if (k == 'v') ok = storage_verify(manifest);
     else ok = storage_cleanup(manifest);
     storage_progress = NULL;

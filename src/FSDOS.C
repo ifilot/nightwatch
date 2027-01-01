@@ -68,11 +68,28 @@ static void entry_from_ff(Entry *e, const struct ffblk *f)
     strcpy(e->name, f->ff_name); e->attr = f->ff_attrib;
     e->size = f->ff_fsize; e->date = f->ff_fdate; e->time = f->ff_ftime;
 }
+/* On MS-DOS 5 a redirector read failure can reach findnext as ENOENT.
+ * Ask DOS for the extended error before any other DOS call overwrites it.
+ * Zero means no extra information, 2 and 18 are ordinary search misses. */
+static int search_exhausted(const char *action)
+{
+    struct DOSERROR detail;
+    int code;
+    if (errno != ENOENT) { fs_error(action); return 0; }
+    code = dosexterr(&detail);
+    if (code == 0 || code == 2 || code == 18) return 1;
+    /* Turbo C defines EIO, EROFS and ENOSPC as the same value (-1).
+     * Keep the DOS code so a read fault isn't reported as a full disk. */
+    sprintf(nw_error, "%.65s: %s (DOS error %d)", action,
+            code == 30 ? "Disk I/O error" : "Directory search failed", code);
+    _doserrno = code;
+    errno = code == 5 ? EACCES : EIO;
+    return 0;
+}
 /* Load one bounded directory page including hidden/system entries, but not
  * volume labels.  Synthesize one parent entry away from drive roots; mark
  * truncation when capacity is reached rather than overrunning near data.
- * Only ENOENT denotes normal search exhaustion. A failed scan must not be
- * mistaken for a complete listing; panel_load invalidates the partial cache. */
+ * On a failed scan panel_load invalidates the partial cache. */
 int fs_list(Panel *p)
 {
     struct ffblk f;
@@ -89,7 +106,7 @@ int fs_list(Panel *p)
     if (!path_join(spec, p->path, "*.*")) return 0;
     done = findfirst(spec, &f, FA_RDONLY | FA_HIDDEN | FA_SYSTEM | FA_DIREC | FA_ARCH);
     /* DOS returns file-not-found for an empty directory. */
-    if (done && errno != ENOENT) { fs_error("Read directory"); return 0; }
+    if (done && !search_exhausted("Read directory")) return 0;
     p->count = p->truncated = 0;
     if (strlen(p->path) > 3) {
         Entry *e = &p->files[p->count++];
@@ -101,9 +118,9 @@ int fs_list(Panel *p)
             entry_from_ff(&p->files[p->count++], &f);
         }
         done = findnext(&f);
-        if (done && errno != ENOENT) {
+        if (done && !search_exhausted("Read directory")) {
             p->count = p->truncated = 0;
-            fs_error("Read directory"); return 0;
+            return 0;
         }
     }
     return 1;
@@ -235,15 +252,12 @@ typedef char SearchSizeCheck[sizeof(struct ffblk) <= 48 ? 1 : -1];
 /*
  * Turbo C keeps DOS findfirst/findnext continuation data in ffblk.  Save
  * the whole image per recursive search so child enumeration cannot consume
- * its parent's position.  ENOENT denotes a normal exhausted search.
+ * its parent's position.
  */
 static int search_entry(FsSearch *search, struct ffblk *f, int done, Entry *e)
 {
     while (!done && (!strcmp(f->ff_name, ".") || !strcmp(f->ff_name, ".."))) done = findnext(f);
-    if (done) {
-        if (errno == ENOENT) return 0;
-        fs_error("Enumerate directory"); return -1;
-    }
+    if (done) return search_exhausted("Enumerate directory") ? 0 : -1;
     memcpy(search->state, f, sizeof(*f)); entry_from_ff(e, f); return 1;
 }
 /* Start a caller-owned search: return 1 for an entry, 0 for exhaustion,

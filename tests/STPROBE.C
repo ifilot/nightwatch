@@ -14,11 +14,14 @@ unsigned _stklen = 8192;
 static int cancel_write, cancel_final, cancel_cleanup;
 #ifdef NW_HOST
 static int data_fault;
+static const char *interrupt_phase;
+static unsigned calls;
 #endif
 static int progress(const char *phase, const char *path, unsigned long done, unsigned long total)
 {
     (void)path; (void)total;
 #ifdef NW_HOST
+    if (interrupt_phase && !strcmp(phase, interrupt_phase) && ++calls == 20) return 0;
     if (data_fault && !strcmp(phase, "WRITE") && strstr(path, "BIG.BIN") && !done) {
         if (data_fault == 2) test_short_write = 1;
         else fs_test_fail("write", "", 1);
@@ -36,6 +39,12 @@ int main(int argc, char **argv)
 #ifdef NW_HOST
     const char *fault = getenv("NW_STORAGE_FAULT");
     if (fault) {
+        if (!strcmp(fault,"resume")) interrupt_phase = "RESUME";
+        if (!strcmp(fault,"copy")) interrupt_phase = "COPY";
+        if (!strcmp(fault,"move")) interrupt_phase = "MOVE";
+        if (!strcmp(fault,"early-end")) fs_test_fail("early-end", "/SRC", 5);
+        if (!strcmp(fault,"enumeration")) fs_test_fail("enumerate", "/SRC", 5);
+        if (!strcmp(fault,"memory")) fs_test_copy_alloc_fail = 1;
         if (!strcmp(fault, "create")) fs_test_fail("create", "BIG.BIN", 1);
         if (!strcmp(fault, "resize")) fs_test_fail("resize", "", 1);
         if (!strcmp(fault, "close")) fs_test_fail("close", "", 1);

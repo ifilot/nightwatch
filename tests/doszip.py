@@ -59,7 +59,7 @@ def compile_app(work, run, name, commands, outputs, logs):
         changed += [r'set PATH=C:\TC;C:\TASM', 'tasm /mx FONT.ASM > ZFONT.LOG']
         logs.append('ZFONT.LOG')
     if '"STORTEST.H"' in (work/'MAIN.C').read_text():
-        for asset_name in ('STORTEST.C', 'STORTEST.H', 'STORMSG.H', 'STORUI.C', 'STORUI.H'):
+        for asset_name in ('STORREG.H','STORTEST.C', 'STORTEST.H', 'STORMSG.H', 'STORUI.C', 'STORUI.H'):
             (work/asset_name).write_bytes((ROOT/'src'/asset_name).read_text().replace('\n','\r\n').encode('ascii'))
         storage_commands = [r'set PATH=C:\TC;C:\TASM', r'set INCLUDE=C:\TC\INCLUDE',
                             r'tcc -1- -mm -O -Z -c STORTEST.C STORUI.C > STCOMP.LOG']

@@ -1,7 +1,7 @@
 # Nightwatch
 
 [![GitHub Actions](https://github.com/ifilot/nightwatch/actions/workflows/build.yml/badge.svg)](https://github.com/ifilot/nightwatch/actions/workflows/build.yml)
-[![Version](https://img.shields.io/badge/version-v1.4.0-blue)](VERSION)
+[![Version](https://img.shields.io/badge/version-v1.4.1-blue)](VERSION)
 [![License: GPLv3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 
 **Browse, copy and organise your files on MS-DOS.** Nightwatch puts two folders
@@ -16,7 +16,7 @@ program supports text, CGA, EGA and VGA displays.
 [See all screenshots](screenshots/README.md) ·
 [Read the full manual](docs/manual.md)
 
-![Nightwatch in VGA mode, with a work drive on the left, a backup drive on the right, and keyboard shortcuts along the bottom](screenshots/01-work-and-backup-drives.png)
+![Nightwatch in VGA mode, with a work drive on the left, a backup drive on the right, and keyboard shortcuts along the bottom](docs/screenshots/vga.png)
 
 *Two folders stay visible while you browse. The blue heading shows which pane
 is active; press Tab to switch sides.*
@@ -44,7 +44,7 @@ Under **Assets**, download **`NIGHTWATCH-DOS.zip`**. This contains the ready-to-
 program; you do not need to compile anything. The **Source code** downloads are
 for building Nightwatch yourself.
 
-This guide describes **v1.4.0**. If the latest published release is older, check
+This guide describes **v1.4.1**. If the latest published release is older, check
 its release notes: ARJ extraction, archive browsing and the new VGA icons require
 v1.3.0 or newer; the F9 drive picker requires v1.4.0.
 [All releases are listed here.](https://github.com/ifilot/nightwatch/releases)
@@ -168,7 +168,8 @@ to sort by name, size, date or extension, or to reverse the order.
 | <img src="screenshots/04-mark-pattern-dialog.png" width="360" alt="File selection dialog with a filename pattern for marking matching files"> | <img src="screenshots/16-sort-menu.png" width="360" alt="Sort menu offering name, size, date, extension and reverse order"> |
 
 There is also a built-in storage test for checking a writable DOS drive with
-sample files. Press **Ctrl-T** to open it. See the [storage test guide](docs/storage-test.md)
+sample files. Press **Ctrl-T** to open it or **Ctrl-T**, **R** to test a
+recursive copy, directory searches and a deep move. See the [storage test guide](docs/storage-test.md)
 for how to run a test, verify its results and remove its test files.
 
 [Explore the complete VGA screenshot gallery →](screenshots/README.md)
@@ -249,7 +250,7 @@ Nightwatch, or press **F2** during use and then **T**, **C**, **E** or **V**.
 | --- | --- |
 | <img src="docs/screenshots/text.png" width="360" alt="Text mode with two file panes and a coloured function-key bar"> | <img src="docs/screenshots/cga.png" width="360" alt="Monochrome CGA mode with file and folder icons"> |
 | **EGA · `NW /ega`** | **VGA · `NW /vga`** |
-| <img src="docs/screenshots/ega.png" width="360" alt="EGA colour interface at 640 by 350 pixels"> | <img src="screenshots/01-work-and-backup-drives.png" width="360" alt="VGA colour interface at 640 by 480 pixels"> |
+| <img src="docs/screenshots/ega.png" width="360" alt="EGA colour interface at 640 by 350 pixels"> | <img src="docs/screenshots/vga.png" width="360" alt="VGA colour interface at 640 by 480 pixels"> |
 
 Press **Ctrl-W** to save your display choice, open folders and sorting in
 `NIGHT.CFG`. To remember later display changes automatically, press **F2**,

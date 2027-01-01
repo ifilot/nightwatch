@@ -4,7 +4,24 @@ Notable changes to Nightwatch, newest first. This history was reconstructed
 from the repository's commits and release tags. Release dates follow the tags;
 changes without a release tag are marked unreleased.
 
-## v1.4.0 — Unreleased
+## v1.4.1 — Unreleased
+
+### Added
+
+- Ctrl-T, R runs a separate copy regression through Nightwatch's file operations.
+  It resumes 256 directory searches, abandons 32, copies 57 files and moves
+  a tree with 257 subdirectories. Saved verification checks both copies and
+  the moved tree, including empty directories. Quick and Long remain compatible.
+
+### Fixed
+
+- Label all ten commands in the bottom row with F1 through F10 in text,
+  CGA, EGA and VGA modes (#6).
+- Directory listings and recursive operations check DOS's extended error
+  when a search ends. A redirector read failure can otherwise look like a
+  successful copy of a directory with missing files (#7).
+
+## v1.4.0 — 2026-11-22
 
 ### Added
 

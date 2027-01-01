@@ -11,10 +11,11 @@
 #include "VIDEO.H"
 #include "GRAPH.H"
 
-static const unsigned char checks[3][6] = {
+static const unsigned char checks[4][6] = {
     { ST_DASHPREPARE, ST_DASHWRITE, ST_DASHREAD, ST_DASHREUSE, ST_DASHMUTATE, ST_DASHAUDIT },
     { ST_DASHOWNER, ST_DASHDIRS, ST_DASHREAD, 0, 0, 0 },
-    { ST_DASHOWNER, ST_DASHDIRS, ST_DASHREMOVE, 0, 0, 0 }
+    { ST_DASHOWNER, ST_DASHDIRS, ST_DASHREMOVE, 0, 0, 0 },
+    { ST_DASHFIXTURE, ST_DASHRESUME, ST_DASHABANDON, ST_DASHCOPY, ST_DASHMOVE, ST_DASHAUDIT }
 };
 /* Native pixels are retained between updates. Cache semantic fields rather
  * than a framebuffer, so an unchanged report writes no VRAM on an 8088.
@@ -60,10 +61,17 @@ static unsigned check_state(unsigned i)
     if (storage_report.state == STORAGE_CANCELLED) return 4;
     return 1;
 }
+static unsigned check_label(unsigned i)
+{
+    unsigned row = storage_report.action;
+    if (!row && storage_report.extended == STORAGE_REGRESSION) row = 3;
+    return checks[row][i];
+}
 static unsigned profile(void)
 {
     if (storage_report.action == 1) return ST_DASHVERIFY;
     if (storage_report.action == 2) return ST_DASHCLEAN;
+    if (storage_report.extended == STORAGE_REGRESSION) return ST_DASHREG;
     return storage_report.extended ? ST_DASHLONG : ST_DASHQUICK;
 }
 static unsigned result_label(void)
@@ -148,7 +156,7 @@ static void graphics(const char *phase, const char *path, unsigned long done,
             row = body + f + 5 + i * (f + f / 2 - 2); state = check_state(i);
             badge(32, row, size, state, mono);
             fg = mono ? 15 : state == 2 ? 2 : state == 3 ? 4 : state == 1 ? 1 : 8;
-            video_label(54, row, storage_label(line, checks[storage_report.action][i]), fg, paper, 0);
+            video_label(54, row, storage_label(line, check_label(i)), fg, paper, 0);
         }
         video_label(x, body, storage_label(line, storage_report.state == STORAGE_RUNNING ? ST_DASHCURRENT : ST_DASHRESULT), blue, paper, 0);
     }
@@ -255,7 +263,7 @@ static void text(const char *phase, const char *path, unsigned long done,
         row = y + 5 + i * 2; state = check_state(i);
         strcpy(line, state == 2 ? "[v]" : state == 1 ? "[>]" : state == 3 ? "[x]" : state == 4 ? "[-]" : "[ ]");
         video_text(4, row, line, state == 2 ? 0x72 : state == 3 ? 0x74 : 0x71);
-        video_text(8, row, storage_label(line, checks[storage_report.action][i]), COLOR_DIALOG);
+        video_text(8, row, storage_label(line, check_label(i)), COLOR_DIALOG);
     }
     video_text(42, y + 4, storage_label(line, storage_report.state == STORAGE_RUNNING ? ST_DASHCURRENT : ST_DASHRESULT), 0x71);
     if (storage_report.state == STORAGE_RUNNING) {
