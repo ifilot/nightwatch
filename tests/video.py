@@ -31,14 +31,14 @@ def baseline_compare(work):
         assert (work/frame.name).read_bytes() == frame.read_bytes(), (work.name,frame.name,'baseline VRAM differs')
     print('PASS:',work.name,len(frames),'byte-exact before/after VRAM comparisons',flush=True)
 
-def native_label(image, mode, x, y, text, color=0):
+def native_label(image, mode, x, y, text, color=0, background=15):
     size, advance = {'cga': ('5x8', 6), 'ega': ('6x12', 7), 'vga': ('8x16', 8)}[mode]
     source = (root/'assets/fonts'/('spleen-'+size+'.bdf')).read_text()
     glyphs = {}
     for block in re.findall(r'STARTCHAR .*?\n(.*?)ENDCHAR', source, re.S):
         code = int(re.search(r'^ENCODING (\d+)', block, re.M)[1])
         glyphs[code] = [int(value,16) for value in block.split('BITMAP\n')[1].strip().splitlines()]
-    expected = Image.new('RGB', (len(text)*advance, int(size.split('x')[1])), palette[15])
+    expected = Image.new('RGB', (len(text)*advance, int(size.split('x')[1])), palette[background])
     for col, char in enumerate(text):
         for row, bits in enumerate(glyphs[ord(char)]):
             for dx in range(advance):
@@ -96,6 +96,23 @@ for machine, mode in [('cga','text'), ('cga','cga'), ('ega','ega'), ('vgaonly','
     assert all(int(f.read_text().split()[12])==1 for f in work.glob('F*.POS')), (mode,'capacity must be sampled once per drive')
     assert len(frames) >= 20, (machine, 'script stopped early', len(frames))
     images = [decode(f) for f in frames]
+    # Compare every shortcut and full command with the actual DOS display.
+    actions = ('Help','Mode','View','Edit','Copy','Move','Mkdir','Delete','Drive','Quit')
+    if mode == 'text':
+        row = frames[0].read_bytes()[3+24*160:4003:2].decode('cp437')
+        assert row == ('F1Help  F2Mode  F3View  F4Edit  F5Copy  F6Move  '
+                       'F7Mkdir F8Delete F9Drive F10Quit'), (machine,row)
+    else:
+        advance, height = {'cga':(6,8),'ega':(7,12),'vga':(8,16)}[mode]
+        y = images[0].height - height - 1
+        left = (4,64,124,184,244,304,364,432,508,576)
+        for i, action in enumerate(actions):
+            key = f'F{i+1}'
+            x = left[i]
+            name_x = x + len(key)*advance + 4
+            assert name_x + len(action)*advance <= (left[i+1] if i<9 else 640)
+            native_label(images[0],mode,x,y,key,15,0 if mode=='cga' else 1)
+            native_label(images[0],mode,name_x,y,action,0,15 if mode=='cga' else 7)
     if mode == 'vga': images[checks['binary_start']].save(base/'hex.png')
     if mode == 'text':
         for index, expected in [(8, 'Line 1 / 70'), (9, 'Line 24 / 70'), (10, 'Line 1 / 70')]:

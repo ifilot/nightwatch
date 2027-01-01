@@ -137,7 +137,7 @@ static void report_reset(unsigned action, int extended, unsigned long seed)
     memset(&storage_report, 0, sizeof(storage_report));
     storage_report.action = action; storage_report.stages = action ? 3 : 6;
     storage_report.extended = extended; storage_report.seed = seed;
-    storage_report.cycles = extended ? 3 : 1;
+    storage_report.cycles = extended == 1 ? 3 : 1;
 }
 /* The prior stage is passed only after its caller has checked every result. */
 static int step(Test *t, unsigned stage)
@@ -200,6 +200,9 @@ static void expected(unsigned char *data, unsigned long offset, const Test *t,
                      unsigned id, int mode)
 {
     unsigned i;
+    /* The original copy fixture uses constant bytes and three literal paths. */
+    if (mode == 5) { memset(data, id, BLOCK); return; }
+    if (mode == 6) { strcpy((char *)data, id == 1 ? "A" : id == 2 ? "B" : "B/X"); return; }
     pattern(data, offset, t->seed, id);
     if (mode == 1 || mode == 2) memset(data, mode == 1 ? 0 : 255, BLOCK);
     if (mode >= 3) {
@@ -300,9 +303,10 @@ static int load_plan(Test *t, const char *manifest)
     if (!close_checked(fd)) return 0;
     if (count || n == sizeof(raw) - 1 || memchr(raw, 0, n)) return fail(ST_PLANLENGTH);
     raw[n] = 0;
-    if (strncmp((char *)raw, "NWSTEST1\n", 9)) return fail(ST_PLANVERSION);
+    if (strncmp((char *)raw, "NWSTEST1\n", 9) &&
+        strncmp((char *)raw, "NWSTEST2\n", 9)) return fail(ST_PLANVERSION);
     p = (char *)raw + 9;
-    if ((*p != '0' && *p != '1') || p[1] != ' ') return fail(ST_PROFILE);
+    if ((raw[7] == '1' ? (*p != '0' && *p != '1') : *p != '2') || p[1] != ' ') return fail(ST_PROFILE);
     mode = *p - '0'; p += 2;
     if (!isdigit((unsigned char)*p)) return fail(ST_SEED);
     while (isdigit((unsigned char)*p)) {
@@ -525,6 +529,8 @@ static int mutate(Test *t, unsigned cycle)
     return remove_entry(t, dest, 1) && remove_entry(t, moved, 0) &&
            remove_entry(t, a, 1) && remove_entry(t, b, 1);
 }
+#include "STORREG.H"
+
 int storage_start(const char *target, const char *local, int extended,
                   unsigned long seed, char *manifest)
 {
@@ -535,7 +541,7 @@ int storage_start(const char *target, const char *local, int extended,
     int fd, ok;
     report_reset(0, extended, seed);
     memset(&t, 0, sizeof(t)); t.log = -1; manifest[0] = nw_error[0] = 0;
-    if ((extended != 0 && extended != 1) || seed > MASK32) return fail(ST_ARGUMENTS);
+    if ((extended < 0 || extended > STORAGE_REGRESSION) || seed > MASK32) return fail(ST_ARGUMENTS);
     if (!fs_canonical(target, full) || !fs_canonical(local, localdir)) { io_error(ST_CANONICAL); return 0; }
     if (!different_drive(full, localdir)) return 0;
     t.seed = seed; t.extended = extended;
@@ -549,14 +555,17 @@ int storage_start(const char *target, const char *local, int extended,
     }
     if (i > 9999) return fail(ST_RUNFULL);
     /* Reserve room for the deepest owned directory before creating anything. */
-    if (strlen(t.root) + 20 >= NW_PATH) return fail(ST_TARGETLONG);
-    sprintf(t.record, "NWSTEST1\n%d %lu\n%s\n", extended, seed, t.root);
+    if (strlen(t.root) + (extended == STORAGE_REGRESSION ? REG_SUFFIX : 20) >= NW_PATH) return fail(ST_TARGETLONG);
+    sprintf(t.record, "NWSTEST%d\n%d %lu\n%s\n",
+            extended == STORAGE_REGRESSION ? 2 : 1, extended, seed, t.root);
     if (!open_log(&t, manifest, "START\n")) return finish(&t, 0);
     fd = fs_create(manifest);
     if (fd < 0) { io_error(ST_CREATEPLAN); return finish(&t, 0); }
     ok = write_exact(fd, t.record, strlen(t.record));
     if (ok) ok = close_checked(fd); else fs_close(fd);
     if (!ok || !make_dir(&t, t.root) || !marker(&t, "OWNER.ID", 1)) return finish(&t, 0);
+    if (extended == STORAGE_REGRESSION)
+        return finish(&t, reg_run(&t) && marker(&t, "DONE.ID", 1));
     for (i = 1; i < 5; ++i) {
         if (!dir_path(path, &t, i) || !make_dir(&t, path)) return finish(&t, 0);
     }
@@ -584,28 +593,18 @@ int storage_verify(const char *manifest)
     storage_report.seed = t.seed; storage_report.extended = t.extended;
     if (!open_log(&t, manifest, "VERIFY ONLY\n")) return finish(&t, 0);
     return finish(&t, marker(&t, "OWNER.ID", 0) && marker(&t, "DONE.ID", 0) &&
-                  step(&t, 1) && audit(&t, 1) && step(&t, 2) && dataset(&t, 0, 1));
+                  step(&t, 1) && (t.extended == STORAGE_REGRESSION ?
+                    reg_audit(&t, REG_VERIFY) && step(&t, 2) && reg_contents(&t) :
+                    audit(&t, 1) && step(&t, 2) && dataset(&t, 0, 1)));
 }
-/* Delete only recorded children, in reverse directory order after a full audit.
- * Missing entries are normal after cancellation/partial cleanup. Markers are
- * removed last; an unknown entry causes the preflight to fail without deletion.
- */
-int storage_cleanup(const char *manifest)
+static int cleanup_dataset(Test *t)
 {
-    Test t;
     char path[NW_PATH], child[NW_PATH];
     FsSearch search;
     Entry e, info;
     int d, result;
-    report_reset(2, 0, 0);
-    memset(&t, 0, sizeof(t)); t.log = -1; nw_error[0] = 0;
-    if (!load_plan(&t, manifest)) return 0;
-    storage_report.seed = t.seed; storage_report.extended = t.extended;
-    if (!open_log(&t, manifest, "CLEANUP\n")) return finish(&t, 0);
-    if (!marker(&t, "OWNER.ID", 0) || !step(&t, 1) || !audit(&t, 0) ||
-        !step(&t, 2)) return finish(&t, 0);
     for (d = 8; d >= 0; --d) {
-        if (!dir_path(path, &t, d)) return finish(&t, 0);
+        if (!dir_path(path, t, d)) return 0;
         if (!fs_info(path, &info)) continue;
         /* Restart enumeration after each deletion; directory cursors may move. */
         for (;;) {
@@ -614,17 +613,40 @@ int storage_cleanup(const char *manifest)
                 (!d && (!strcmp(e.name, "OWNER.ID") || !strcmp(e.name, "DONE.ID")))))
             {
                 if (!d && (e.attr & NW_DIR)) {
-                    fs_end(&search); fail(ST_DIRCOUNT); return finish(&t, 0);
+                    fs_end(&search); fail(ST_DIRCOUNT); return 0;
                 }
                 result = fs_next(&search, &e);
             }
             fs_end(&search);
-            if (result < 0) { io_error(ST_CLEANENUM); return finish(&t, 0); }
+            if (result < 0) { io_error(ST_CLEANENUM); return 0; }
             if (!result) break;
-            if (!allowed(&t, d, &e) || !path_join(child, path, e.name) ||
-                !remove_entry(&t, child, 0)) return finish(&t, 0);
+            if (!allowed(t, d, &e) || !path_join(child, path, e.name) ||
+                !remove_entry(t, child, 0)) return 0;
         }
-        if (d && !remove_entry(&t, path, 1)) return finish(&t, 0);
+        if (d && !remove_entry(t, path, 1)) return 0;
+    }
+    return 1;
+}
+/* Delete only recorded children, in reverse directory order after a full audit.
+ * Missing entries are normal after cancellation/partial cleanup. Markers are
+ * removed last; an unknown entry causes the preflight to fail without deletion.
+ */
+int storage_cleanup(const char *manifest)
+{
+    Test t;
+    char path[NW_PATH];
+    Entry e;
+    report_reset(2, 0, 0);
+    memset(&t, 0, sizeof(t)); t.log = -1; nw_error[0] = 0;
+    if (!load_plan(&t, manifest)) return 0;
+    storage_report.seed = t.seed; storage_report.extended = t.extended;
+    if (!open_log(&t, manifest, "CLEANUP\n")) return finish(&t, 0);
+    if (!marker(&t, "OWNER.ID", 0) || !step(&t, 1)) return finish(&t, 0);
+    if (t.extended == STORAGE_REGRESSION) {
+        if (!reg_audit(&t, REG_CLEAN)) return finish(&t, 0);
+    } else {
+        if (!audit(&t, 0) || !step(&t, 2)) return finish(&t, 0);
+        if (!cleanup_dataset(&t)) return finish(&t, 0);
     }
     if (!joined(path, &t, "DONE.ID")) return finish(&t, 0);
     if (fs_info(path, &e) && !remove_entry(&t, path, 0)) return finish(&t, 0);

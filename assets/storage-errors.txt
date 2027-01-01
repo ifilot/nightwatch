@@ -45,7 +45,7 @@ ST_CLEANENUM|Enumerate cleanup files
 ST_CREATEFILE|Create storage test file
 ST_OPENFILE|Open storage test file
 ST_UITITLE|Storage integrity test
-ST_UIMENU|Q quick | L long | V verify saved test | C clean up
+ST_UIMENU|Q quick | L long | R copy regression | V verify | C clean up
 ST_UITARGET|Target directory (a fresh test folder will be created)
 ST_UILOCAL|Local manifest/log directory ON ANOTHER DRIVE
 ST_UISEED|Random seed (decimal, 0 to 4294967295)
@@ -104,3 +104,13 @@ ST_DIRFILE|A file already occupies part of the folder path
 ST_CREATEDIR|Create folder
 ST_UICREATEDIR|Create this folder and any missing parents?
 ST_UICREATEKEY|Y = create folders; any other key = cancel
+ST_UIREG|Run copy regression, 256 searches and 257 folder removals?
+ST_DASHREG|COPY REGRESSION
+ST_DASHFIXTURE|Create test trees
+ST_DASHRESUME|Resume 256 searches
+ST_DASHABANDON|Abandon 32 searches
+ST_DASHCOPY|Copy 57 files recursively
+ST_DASHMOVE|Move 257 subdirectories
+ST_REGMEM|Insufficient memory for 256 searches
+ST_REGSEARCH|Directory search lost or returned the wrong entry
+ST_REGCOPY|Incomplete recursive copy or move

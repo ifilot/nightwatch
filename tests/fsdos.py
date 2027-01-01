@@ -18,13 +18,21 @@ program = r'''
 #include <string.h>
 #include <errno.h>
 #include <dir.h>
+#include <dos.h>
 #include "NW.H"
-static int entries, index, fail_at, fail_first;
+static int entries, index, fail_at, fail_first, extended, dot_first;
+static int fake_extended(struct DOSERROR *detail)
+{
+    detail->exterror = extended;
+    return extended;
+}
 static int fake_first(const char *, struct ffblk *, int);
 static int fake_next(struct ffblk *);
 #define findfirst fake_first
 #define findnext fake_next
+#define dosexterr fake_extended
 #include "FSDOS.C"
+#undef dosexterr
 #undef findfirst
 #undef findnext
 #undef assert
@@ -42,7 +50,9 @@ static int fake_first(const char *path, struct ffblk *f, int attr)
     if (fail_first) { errno = EIO; return -1; }
     index = 0;
     if (!entries) { errno = ENOENT; return -1; }
-    member(f); return 0;
+    member(f);
+    if (dot_first) strcpy(f->ff_name, ".");
+    return 0;
 }
 static int fake_next(struct ffblk *f)
 {
@@ -54,6 +64,9 @@ static int fake_next(struct ffblk *f)
 int main(void)
 {
     Panel *p = &panes[0];
+    FsSearch search;
+    Entry entry;
+    unsigned long files = 0, bytes = 0;
     unsigned revision;
     strcpy(p->path, "D:\\LIST"); entries = 3; fail_at = -1;
     assert(panel_load(p) && p->count == 4 && !p->truncated);
@@ -70,6 +83,26 @@ int main(void)
     assert(panel_load(p) && p->count == 1 && !strcmp(p->files[0].name, ".."));
     entries = 3; assert(panel_load(p) && p->count == 4);
     entries = 600; assert(panel_load(p) && p->count == NW_FILES && p->truncated);
+    /* DOS 5 reports ENOENT on a remote FindNext read error. The extended
+     * status is the only distinction from an ordinary end of listing. */
+    entries = 2; extended = 30;
+    assert(!panel_load(p) && !p->count && !p->truncated);
+    assert(strstr(nw_error, "I/O") && strstr(nw_error, "DOS error 30"));
+    assert(fs_first(&search, p->path, &entry) == 1);
+    assert(fs_next(&search, &entry) == 1);
+    assert(fs_next(&search, &entry) == -1 && strstr(nw_error, "I/O"));
+    assert(!tree_measure(p->path, &files, &bytes));
+    entries = 1; dot_first = 1; extended = 21;
+    assert(fs_first(&search, p->path, &entry) == -1);
+    dot_first = 0; entries = 0; extended = 30;
+    assert(fs_first(&search, p->path, &entry) == -1);
+    assert(!panel_load(p));
+    extended = 2;
+    assert(fs_first(&search, p->path, &entry) == 0);
+    extended = 18; entries = 1;
+    assert(fs_first(&search, p->path, &entry) == 1);
+    assert(fs_next(&search, &entry) == 0);
+    assert(panel_load(p) && p->count == 2);
     puts("PASS: DOS listing distinguishes exhaustion, failure and capacity; failed refresh clears stale state");
     return 0;
 }

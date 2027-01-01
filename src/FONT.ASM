@@ -1085,9 +1085,9 @@ help_80 label byte
 help_81 label byte
     db 043h,074h,072h,06ch,02dh,054h,020h,020h,020h,020h,020h,020h,020h,020h,020h,020h
     db 020h,020h,020h,020h,053h,074h,06fh,072h,061h,067h,065h,020h,074h,065h,073h,074h
-    db 073h,03ah,020h,071h,075h,069h,063h,06bh,02ch,020h,06ch,06fh,06eh,067h,02ch,020h
-    db 076h,065h,072h,069h,066h,079h,02ch,020h,063h,06ch,065h,061h,06eh,075h,070h,02eh
-    db 000h
+    db 073h,03ah,020h,051h,020h,071h,075h,069h,063h,06bh,02ch,020h,04ch,020h,06ch,06fh
+    db 06eh,067h,02ch,020h,052h,020h,063h,06fh,070h,079h,02ch,020h,056h,02ch,020h,043h
+    db 02eh,000h
 help_82 label byte
     db 053h,074h,06fh,072h,061h,067h,065h,020h,074h,065h,073h,074h,073h,020h,06bh,065h
     db 065h,070h,020h,06dh,061h,06eh,069h,066h,065h,073h,074h,073h,020h,061h,06eh,064h
@@ -1414,6 +1414,16 @@ storage_offsets label word
     dw offset storage_103
     dw offset storage_104
     dw offset storage_105
+    dw offset storage_106
+    dw offset storage_107
+    dw offset storage_108
+    dw offset storage_109
+    dw offset storage_110
+    dw offset storage_111
+    dw offset storage_112
+    dw offset storage_113
+    dw offset storage_114
+    dw offset storage_115
 storage_0 label byte
     db 053h,074h,06fh,072h,061h,067h,065h,020h,074h,065h,073h,074h,020h,063h,061h,06eh
     db 063h,065h,06ch,06ch,065h,064h,03bh,020h,074h,065h,073h,074h,020h,066h,069h,06ch
@@ -1579,9 +1589,9 @@ storage_46 label byte
     db 079h,020h,074h,065h,073h,074h,000h
 storage_47 label byte
     db 051h,020h,071h,075h,069h,063h,06bh,020h,07ch,020h,04ch,020h,06ch,06fh,06eh,067h
-    db 020h,07ch,020h,056h,020h,076h,065h,072h,069h,066h,079h,020h,073h,061h,076h,065h
-    db 064h,020h,074h,065h,073h,074h,020h,07ch,020h,043h,020h,063h,06ch,065h,061h,06eh
-    db 020h,075h,070h,000h
+    db 020h,07ch,020h,052h,020h,063h,06fh,070h,079h,020h,072h,065h,067h,072h,065h,073h
+    db 073h,069h,06fh,06eh,020h,07ch,020h,056h,020h,076h,065h,072h,069h,066h,079h,020h
+    db 07ch,020h,043h,020h,063h,06ch,065h,061h,06eh,020h,075h,070h,000h
 storage_48 label byte
     db 054h,061h,072h,067h,065h,074h,020h,064h,069h,072h,065h,063h,074h,06fh,072h,079h
     db 020h,028h,061h,020h,066h,072h,065h,073h,068h,020h,074h,065h,073h,074h,020h,066h
@@ -1775,6 +1785,41 @@ storage_105 label byte
     db 059h,020h,03dh,020h,063h,072h,065h,061h,074h,065h,020h,066h,06fh,06ch,064h,065h
     db 072h,073h,03bh,020h,061h,06eh,079h,020h,06fh,074h,068h,065h,072h,020h,06bh,065h
     db 079h,020h,03dh,020h,063h,061h,06eh,063h,065h,06ch,000h
+storage_106 label byte
+    db 052h,075h,06eh,020h,063h,06fh,070h,079h,020h,072h,065h,067h,072h,065h,073h,073h
+    db 069h,06fh,06eh,02ch,020h,032h,035h,036h,020h,073h,065h,061h,072h,063h,068h,065h
+    db 073h,020h,061h,06eh,064h,020h,032h,035h,037h,020h,066h,06fh,06ch,064h,065h,072h
+    db 020h,072h,065h,06dh,06fh,076h,061h,06ch,073h,03fh,000h
+storage_107 label byte
+    db 043h,04fh,050h,059h,020h,052h,045h,047h,052h,045h,053h,053h,049h,04fh,04eh,000h
+storage_108 label byte
+    db 043h,072h,065h,061h,074h,065h,020h,074h,065h,073h,074h,020h,074h,072h,065h,065h
+    db 073h,000h
+storage_109 label byte
+    db 052h,065h,073h,075h,06dh,065h,020h,032h,035h,036h,020h,073h,065h,061h,072h,063h
+    db 068h,065h,073h,000h
+storage_110 label byte
+    db 041h,062h,061h,06eh,064h,06fh,06eh,020h,033h,032h,020h,073h,065h,061h,072h,063h
+    db 068h,065h,073h,000h
+storage_111 label byte
+    db 043h,06fh,070h,079h,020h,035h,037h,020h,066h,069h,06ch,065h,073h,020h,072h,065h
+    db 063h,075h,072h,073h,069h,076h,065h,06ch,079h,000h
+storage_112 label byte
+    db 04dh,06fh,076h,065h,020h,032h,035h,037h,020h,073h,075h,062h,064h,069h,072h,065h
+    db 063h,074h,06fh,072h,069h,065h,073h,000h
+storage_113 label byte
+    db 049h,06eh,073h,075h,066h,066h,069h,063h,069h,065h,06eh,074h,020h,06dh,065h,06dh
+    db 06fh,072h,079h,020h,066h,06fh,072h,020h,032h,035h,036h,020h,073h,065h,061h,072h
+    db 063h,068h,065h,073h,000h
+storage_114 label byte
+    db 044h,069h,072h,065h,063h,074h,06fh,072h,079h,020h,073h,065h,061h,072h,063h,068h
+    db 020h,06ch,06fh,073h,074h,020h,06fh,072h,020h,072h,065h,074h,075h,072h,06eh,065h
+    db 064h,020h,074h,068h,065h,020h,077h,072h,06fh,06eh,067h,020h,065h,06eh,074h,072h
+    db 079h,000h
+storage_115 label byte
+    db 049h,06eh,063h,06fh,06dh,070h,06ch,065h,074h,065h,020h,072h,065h,063h,075h,072h
+    db 073h,069h,076h,065h,020h,063h,06fh,070h,079h,020h,06fh,072h,020h,06dh,06fh,076h
+    db 065h,000h
 drive_labels label word
     dw offset drive_label_0
     dw offset drive_label_1

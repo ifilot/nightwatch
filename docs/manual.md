@@ -150,7 +150,7 @@ mount/unmount controls. An offline resident is labelled accordingly.
 | Ctrl-A / Alt-Enter | File properties and DOS attributes (Alt-Enter requires BIOS support) |
 | Ctrl-L | Calculate recursive selected-byte totals |
 | Ctrl-U | Extract a selected ZIP/ARJ, or selected members inside an archive pane |
-| Ctrl-T | Storage integrity tests: quick / long / verify / cleanup |
+| Ctrl-T | Storage integrity tests: quick / long / copy regression / verify / cleanup |
 | Ctrl-W | Save display mode, pane paths and sorting in the startup directory’s `NIGHT.CFG` |
 | Ctrl-O | Open DOS shell; `EXIT` returns to the navigator |
 | Esc | Clear command line / cancel dialog |
@@ -272,7 +272,9 @@ contain a command with options. A DOS `COMMAND.COM` must be available through
 
 Storage integrity testing is available through **Ctrl-T**. Quick and long
 profiles write deterministic data in an exclusive test folder, exercise file
-and directory changes, and verify every byte. Local manifests and logs must be
+and directory changes, and verify every byte. Press **Ctrl-T**, **R** to
+run the copy regression separately. It checks a 57-file recursive copy,
+256 live directory searches and a deep move. Local manifests and logs must be
 on another drive. See the [storage test guide](storage-test.md) for profiles,
 verification after reboot, cleanup rules and the OTTERSD zero-gap requirement.
 

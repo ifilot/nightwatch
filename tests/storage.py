@@ -50,7 +50,7 @@ class StorageTests(unittest.TestCase):
         if success:
             mask,stages = (63,6) if args[0]=='start' else (7,3)
             self.assertIn(f'REPORT state=1 passed={mask} stages={stages}',p.stdout)
-        elif fault in ('cancel','cancel-final','cancel-cleanup'):
+        elif fault in ('cancel','cancel-final','cancel-cleanup','resume','copy','move'):
             self.assertIn('REPORT state=3',p.stdout)
         else: self.assertIn('REPORT state=2',p.stdout)
         return p.stdout
@@ -94,6 +94,79 @@ class StorageTests(unittest.TestCase):
         self.assertFalse(self.root.exists())
         self.assertTrue(self.manifest.exists())
         self.assertEqual(len(list(self.local.glob('*.L??'))),3)
+    def test_copy_profile_and_saved_results(self):
+        self.start(profile=2, seed=42)
+        self.assertEqual(self.manifest.read_text().splitlines()[:2], ['NWSTEST2','2 42'])
+        expected = {f'N{i:02}.DAT': bytes([i])*(19*i+1) for i in range(1,55)}
+        expected.update({f'{d}/ONE.DAT': d.encode() for d in ('A','B','B/X')})
+        for d in ('SRC','DST'):
+            tree = self.root/d
+            self.assertEqual({str(p.relative_to(tree)):p.read_bytes()
+                              for p in tree.rglob('*') if p.is_file()}, expected)
+        self.assertFalse((self.root/'IN').exists())
+        self.assertEqual((self.root/'OUT/TAIL.DAT').read_bytes(),oracle(42,9500,513))
+        leaves = self.root/'OUT'/('A/'*16)
+        self.assertEqual({p.name for p in leaves.iterdir()}, {f'D{i:03}' for i in range(241)})
+        self.assertTrue(all(p.is_dir() and not list(p.iterdir()) for p in leaves.iterdir()))
+        log = (self.local/'NWT0001.L00').read_text()
+        self.assertEqual(log.count('RESUME '), 256)
+        self.assertEqual(log.count('ABANDON '), 32)
+        before = digest(self.target)
+        self.run_engine('verify',self.manifest)
+        self.assertEqual(digest(self.target),before)
+        for path in ('DST/N54.DAT','SRC/B/X/ONE.DAT','OUT/TAIL.DAT'):
+            f = self.root/path
+            data = f.read_bytes()
+            f.write_bytes(data[:-1]+bytes([data[-1]^1]))
+            self.assertIn('byte '+str(len(data)-1)+' expected',
+                          self.run_engine('verify', self.manifest, success=False))
+            f.write_bytes(data)
+        (leaves/'D240').rmdir()
+        self.run_engine('verify',self.manifest,success=False)
+        (leaves/'D240').mkdir()
+        for extra in (leaves/'D000/KEEP.TXT', self.root/'DST/N00.DAT', self.root/'SRC/B/EXTRA'):
+            extra.write_bytes(b'keep')
+            before = digest(self.target)
+            for cmd in ('verify','cleanup'):
+                self.run_engine(cmd,self.manifest,success=False)
+                self.assertEqual(digest(self.target),before)
+            extra.unlink()
+        # IN can only be part of an unfinished move. A newly added IN
+        # after DONE.ID belongs to the user, even if its names match.
+        (self.root/'IN').mkdir()
+        (self.root/'IN/TAIL.DAT').write_bytes(b'user data')
+        before = digest(self.target)
+        self.run_engine('cleanup',self.manifest,success=False)
+        self.assertEqual(digest(self.target),before)
+        (self.root/'IN/TAIL.DAT').unlink()
+        (self.root/'IN').rmdir()
+        self.run_engine('cleanup',self.manifest)
+        self.assertFalse(self.root.exists())
+
+    def test_copy_rejects_silent_early_end(self):
+        # The recursive copier sees a successful, short directory listing.
+        # An independent file count must stop certification of that copy.
+        output = self.run_engine('start',self.target,self.local,2,42,
+                                 success=False,fault='early-end')
+        self.assertIn('Incomplete recursive copy',output)
+        root = self.target/'NWT0001'
+        self.assertFalse((root/'DONE.ID').exists())
+        self.assertEqual(len(list((root/'SRC').rglob('*.DAT'))),57)
+        copied = len(list((root/'DST').rglob('*.DAT')))
+        self.assertTrue(0 < copied < 57)
+        self.run_engine('cleanup',self.local/'NWT0001.DAT')
+        self.assertFalse(root.exists())
+
+    def test_copy_profile_interrupted(self):
+        for fault in ('resume','copy','move','enumeration','memory'):
+            with self.subTest(fault=fault):
+                self.start(profile=2,success=False,fault=fault)
+                self.assertFalse((self.root/'DONE.ID').exists())
+                self.run_engine('verify',self.manifest,success=False)
+                self.run_engine('cleanup',self.manifest)
+                self.assertFalse(self.root.exists())
+                self.manifest.unlink()
+
     def test_long_profile(self):
         self.start(profile=1,seed=12345)
         self.assertEqual((self.root/'DATA/NEST/BIG.BIN').stat().st_size,16*1024*1024)
@@ -163,7 +236,7 @@ class StorageTests(unittest.TestCase):
             self.assertEqual([p.name for p in self.target.iterdir()],['KEEP.TXT'])
     def test_invalid_manifest_and_log_read_failures(self):
         manifest = self.local/'BAD.DAT'
-        for content in (b'',b'NWSTEST1\n0 4294967296\n/tmp/foo\n',
+        for content in (b'',b'NWSTEST1\n2 1\n/tmp/foo\n', b'NWSTEST2\n0 1\n/tmp/foo\n',b'NWSTEST1\n0 4294967296\n/tmp/foo\n',
                         b'NWSTEST1\n0 1\n/tmp/foo\nextra',b'NWSTEST1\n0 1\n/tmp/\0foo\n'):
             manifest.write_bytes(content)
             self.run_engine('cleanup',manifest,success=False)

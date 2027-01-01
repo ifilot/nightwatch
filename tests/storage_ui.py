@@ -7,6 +7,7 @@ local evidence have separate DOS drive letters; no physical media is touched.
 from pathlib import Path
 import os
 import shutil
+import tempfile
 import subprocess as sp
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,3 +72,18 @@ for machine,mode in [('cga','text'),('cga','cga'),('ega','ega'),('vgaonly','vga'
     assert not (work/'CARD/NEW/NEST/NWT0001').exists()
     assert (work/'CARD/NEW/NEST').is_dir() and (local/'NEW/LOG').is_dir()
     print('PASS:',mode,'recursive folder approvals, cancellation, conflicts and retained parents',flush=True)
+
+    # Run the separate regression profile and its saved plan in each adapter.
+    with tempfile.TemporaryDirectory(prefix='nw-reg-ui-') as tmp:
+        reg = Path(tmp)
+        (reg/'CARD').mkdir()
+        for name in ('UITEST.EXE','FAST.CONF'):
+            shutil.copy2(work/name,reg/name)
+        run(reg,local,mode,machine,[20,ord('r'),13]+text('E:\\')+text('42')+[ord('y'),13,0x4400])
+        assert (reg/'CARD/NWT0002/DONE.ID').exists(),mode
+        assert (local/'NWT0002.DAT').read_text().splitlines()[:2] == ['NWSTEST2','2 42']
+        for key,reply in [('v',[]), ('c',[ord('y')])]:
+            run(reg,local,mode,machine,[20,ord(key)]+text(r'E:\NWT0002.DAT')+reply+[13,0x4400])
+        assert 'PASS storage test completed' in (local/'NWT0002.L01').read_text()
+        assert not (reg/'CARD/NWT0002').exists()
+        print('PASS:',mode,'Ctrl-T copy regression, saved verification and cleanup',flush=True)

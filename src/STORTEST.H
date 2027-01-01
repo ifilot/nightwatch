@@ -9,6 +9,7 @@
 /* A live, allocation-free summary for renderers. Passed bits are set only
  * after a whole phase succeeds; counters count successful stream/check passes.
  */
+#define STORAGE_REGRESSION 2
 #define STORAGE_RUNNING 0
 #define STORAGE_PASSED 1
 #define STORAGE_FAILED 2
@@ -27,6 +28,7 @@ extern int (*storage_progress)(const char *phase, const char *path,
 int storage_directory(const char *path, char *out, int create, int *missing);
 /* Quick: boundary files + 1 MiB + 40 directory entries, one mutation cycle.
  * Long: boundary files + 16 MiB + 2200 entries, three mutation cycles.
+ * STORAGE_REGRESSION: saved searches, recursive copy and deep move.
  * seed is an explicit 32-bit value, including on wider host platforms.
  * manifest receives the chosen local manifest path, even after a partial failure.
  */
