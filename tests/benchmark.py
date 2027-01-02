@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
 #endif
     strcpy(panes[0].path, "D:\\LEFT"); strcpy(panes[1].path, "D:\\RIGHT");
     panel_load(&panes[0]); panel_load(&panes[1]);
-    video_init(); video_set(mode);
+    if (!video_init() || !video_set(mode)) return 1;
 #ifdef NW_BENCH_NEW
     w0 = video_bytes;
 #endif
@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
 #ifdef NW_BENCH_NEW
     w3 = video_bytes;
 #endif
-    video_restore();
+    video_restore(); video_free();
     printf("mode=%d first=%lu motion10=%lu idle10=%lu ticks\n", mode, b-a, c-b, d-c);
 #ifdef NW_BENCH_NEW
     printf("bytes: first=%lu motion10=%lu idle10=%lu\n", w1-w0, w2-w1, w3-w2);

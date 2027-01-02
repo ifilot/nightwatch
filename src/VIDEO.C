@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include <dos.h>
+#include <alloc.h>
 #include <conio.h>
 #include <string.h>
 #include <mem.h>
@@ -10,12 +11,12 @@
 const unsigned char far *asset_font(int mode);
 const unsigned char far *asset_about(void);
 const unsigned char far *asset_modal_icon(unsigned index);
-/* All mutable buffers live in the near data segment. Keeping
- * full pixel frames here would exhaust its 64K budget; graphics instead go
- * directly to far VRAM. screen is desired cell state, previous is last sent
- * state. Glyphs are read directly from their immutable far segment. */
-static unsigned screen[NW_COLS * NW_ROWS];
-static unsigned previous[NW_COLS * NW_ROWS];
+/* Keep both cell grids in one far block so Turbo C has near heap space
+ * for the DOS environment before main. The second grid holds the last
+ * flushed cells. Neither grid is a pixel framebuffer. */
+#define CELL_COUNT (NW_COLS * NW_ROWS)
+static unsigned far *screen;
+static unsigned far *previous;
 static const unsigned char far *font;
 /* Precompute multiplications and CGA bank selection outside hot loops.
  * CGA stores alternate scanlines in banks 8192 bytes apart; EGA/VGA use
@@ -48,9 +49,14 @@ static void set_bios_mode(int mode)
 /* BIOS display-combination probing is available on VGA, but older EGA BIOS
  * uses AH=12h/BL=10h. The unchanged BL sentinel prevents treating a BIOS
  * which ignores that call as an EGA. Mode 7 is the monochrome text fallback. */
-void video_init(void)
+int video_init(void)
 {
     union REGS r;
+    if (!screen) {
+        screen = (unsigned far *)farcalloc(2UL * CELL_COUNT, sizeof(unsigned));
+        if (!screen) return 0;
+        previous = screen + CELL_COUNT;
+    }
     r.h.ah = 15; int86(0x10, &r, &r);
     original_mode = r.h.al & 127; original_page = r.h.bh;
     r.h.ah = 3; r.h.bh = original_page; int86(0x10, &r, &r);
@@ -67,6 +73,12 @@ void video_init(void)
             adapter = 2; ega_memory = r.h.bl;
         }
     }
+    return 1;
+}
+void video_free(void)
+{
+    if (screen) farfree(screen);
+    screen = previous = NULL;
 }
 /* EGA memory code zero means 64K: insufficient for our 16-color 640x350
  * mode. Unknown EGA memory remains allowed; VGA has enough for both modes. */
@@ -461,6 +473,12 @@ int video_scroll(int x, int y, int width, int height, int dy)
 #endif
 }
 unsigned video_generation(void) { return generation; }
+/* Medium-model memcpy takes near pointers. Both grids fit in one segment. */
+static void save_cells(unsigned start, unsigned count)
+{
+    movedata(FP_SEG(screen), FP_OFF(screen + start),
+             FP_SEG(previous), FP_OFF(previous + start), count * sizeof(unsigned));
+}
 /* Generation invalidates native desktop caches; invalid only controls cell
  * flushes. Keeping these separate permits small overlays over a desktop
  * without first rebuilding every underlying pixel as a cell representation. */
@@ -476,7 +494,7 @@ void video_overlay_begin(int clear)
          * No desktop pixels are captured; they survive until a cell changes.
          * Generation invalidation restores the native desktop on the next draw. */
         if (video_mode != VIDEO_TEXT) {
-            video_clear(COLOR_NORMAL); memcpy(previous, screen, sizeof(screen)); invalid = 0;
+            video_clear(COLOR_NORMAL); save_cells(0, CELL_COUNT); invalid = 0;
         }
         ++generation;
     }
@@ -488,7 +506,7 @@ void video_native_overlay(void)
 {
     video_overlay_begin(0);
     video_clear(COLOR_NORMAL);
-    memcpy(previous, screen, sizeof(screen));
+    save_cells(0, CELL_COUNT);
     invalid = overlay_clear = 0;
 }
 static int box_char(int ch)
@@ -563,7 +581,7 @@ static void graphics_cells(int row, int first, int last)
 void video_flush(void)
 {
     int row, col, first, last;
-    unsigned at;
+    unsigned at, cell;
     if (video_mode != VIDEO_TEXT && overlay_clear) {
         video_rect(0, 0, 640, video_height, video_mode == VIDEO_CGA ? 0 : 1);
         overlay_clear = 0;
@@ -572,21 +590,22 @@ void video_flush(void)
         at = row * NW_COLS;
         first = -1; last = -1;
         for (col = 0; col < 80; ++col) {
-            if (!invalid && screen[at + col] == previous[at + col]) continue;
+            cell = screen[at + col];
+            if (!invalid && cell == previous[at + col]) continue;
             if (first < 0) first = col;
             last = col;
             if (video_mode == VIDEO_TEXT) {
                 if (adapter == 1) {
                     while (inportb(0x3da) & 1) {}
                     disable(); while (!(inportb(0x3da) & 1)) {}
-                    textmem[at + col] = screen[at + col]; enable();
-                } else textmem[at + col] = screen[at + col];
+                    textmem[at + col] = cell; enable();
+                } else textmem[at + col] = cell;
                 COUNT_VIDEO(1);
             }
         }
         if (first < 0) continue;
         if (video_mode != VIDEO_TEXT) graphics_cells(row, first, last);
-        memcpy(previous + at + first, screen + at + first, (last - first + 1) * sizeof(unsigned));
+        save_cells(at + first, last - first + 1);
     }
     invalid = 0;
 }

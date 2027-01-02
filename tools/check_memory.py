@@ -23,8 +23,11 @@ stack=int(stack_match[1])
 # The map's tiny _STACK segment is expanded by Turbo C startup using _stklen.
 static=segments['_BSSEND'][0]-segments['_DATA'][0]
 static=(static+15)&~15
-# The font segment is outside DGROUP. Keep at least 2 KB for stdio/runtime
-# allocations after startup expands the stack, rather than merely fitting data.
+# Turbo C copies the DOS environment into the near heap before main.
+# Reserve space for that copy, the pointer table and runtime/stdio allocations.
+minimum_heap=8192
 heap=65536-static-stack
-assert heap>=2048,f'Near-data overflow: {static} static + {stack} stack leaves only {heap} heap bytes'
+if heap < minimum_heap:
+    raise SystemExit(f'Near-data overflow: {static} static + {stack} stack leaves only '
+                     f'{heap} heap bytes (minimum {minimum_heap})')
 print(f'PASS: near data: {static} static + {stack} stack; {heap} bytes available for near heap')

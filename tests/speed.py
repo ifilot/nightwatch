@@ -36,7 +36,8 @@ int main(int argc, char **argv) {
             panes[p].files[i].size = 76803L;
         }
     }
-    video_init(); video_set(mode); draw(); rows=pane_rows();
+    if (!video_init() || !video_set(mode)) return 1;
+    draw(); rows=pane_rows();
     if(kind==1) { panes[0].cursor=rows-1; draw(); }
     if(kind==3) {
         strcpy(panes[0].files[0].name,"VIEW.BIN"); panes[0].cursor=0; keys_left=5;
@@ -47,7 +48,7 @@ int main(int argc, char **argv) {
     if(kind==2) for(i=0;i<20;++i) { command[i]='W'; command[i+1]=0; draw(); }
     if(kind==3) viewer(1);
     if(kind==4) for(i=0;i<20;++i) draw();
-    b=ticks(); video_restore();
+    b=ticks(); video_restore(); video_free();
     printf("mode=%d kind=%d ticks=%lu stores=%lu\n",mode,kind,b-a,video_bytes-w);
     return 0;
 }

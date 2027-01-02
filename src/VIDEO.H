@@ -74,12 +74,15 @@ void video_desktop_begin(void);
 void video_overlay_begin(int clear);
 void video_native_overlay(void);
 unsigned video_generation(void);
-/* init captures BIOS mode/page/cursor and probes the adapter. set returns
+/* init returns zero if the far cell buffers cannot be allocated. On success
+ * it captures BIOS mode/page/cursor and probes the adapter. set returns
  * zero without changing mode when unsupported; success discards old content.
  * Success means the adapter check passed; BIOS/VRAM failures are not detected.
  * restore returns to saved BIOS state; resume reselects the app's mode after
- * a child program, invalidating contents and graphics register caches. */
-void video_init(void);
+ * a child program, invalidating contents and graphics register caches.
+ * Keep the buffers across restore/resume. Call video_free on final exit. */
+int video_init(void);
+void video_free(void);
 int video_set(int mode);
 int video_supported(int mode);
 void video_restore(void);

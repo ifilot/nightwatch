@@ -245,7 +245,7 @@ int main(void) {
     for(i=0;i<13;++i) strcat(startup,"\\LONGDIR0");
     assert(strlen(startup)==119);
     settings_load(&mode); assert(mode==2);
-    video_init(); assert(video_set(VIDEO_TEXT));
+    assert(video_init()); assert(video_set(VIDEO_TEXT));
     assert(fraction(1,3,40)==13);
     assert(fraction(0xfffffffeUL,0xffffffffUL,100)==99);
     assert(fraction(0x80000000UL,0xffffffffUL,100)==50);
@@ -263,7 +263,7 @@ int main(void) {
     assert(operation_ui("D:\\EMPTY.TXT",0,0));
     copy_progress=0; end_operation();
     settings_save(); assert(!strcmp(nw_error,"Path is too long"));
-    video_restore(); puts("PASS: checked settings paths"); return 0;
+    video_restore(); video_free(); puts("PASS: checked settings paths"); return 0;
 }
 '''
 (work/'LONG.C').write_bytes(long_source.replace('\n','\r\n').encode('ascii'))
