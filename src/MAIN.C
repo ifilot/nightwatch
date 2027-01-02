@@ -1633,10 +1633,18 @@ int main(int argc, char **argv)
     if (!panel_load(&panes[0])) { drive_guard_end(); puts(nw_error); return 1; }
     if (!stricmp(panes[0].path, panes[1].path)) panel_snapshot(&panes[1], &panes[0]);
     else if (!panel_load(&panes[1])) { drive_guard_end(); puts(nw_error); return 1; }
-    video_init();
+    if (!video_init()) {
+        drive_guard_end();
+        puts("Not enough conventional memory for the display buffers.");
+        return 1;
+    }
     /* A stale saved mode falls back to text; an explicit unsupported mode fails. */
     if (!explicit_mode && !video_supported(mode)) mode = VIDEO_TEXT;
-    if (!video_set(mode)) { drive_guard_end(); puts("Requested display mode is unavailable on this adapter."); return 1; }
+    if (!video_set(mode)) {
+        video_free(); drive_guard_end();
+        puts("Requested display mode is unavailable on this adapter.");
+        return 1;
+    }
     settings_remember();
     while (!quit) {
         Panel *p = &panes[active];
@@ -1728,5 +1736,5 @@ int main(int argc, char **argv)
         }
     }
     browse_release(&panes[0]); browse_release(&panes[1]);
-    input_history_free(); drive_guard_end(); video_restore(); return 0;
+    input_history_free(); drive_guard_end(); video_restore(); video_free(); return 0;
 }

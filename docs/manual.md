@@ -423,19 +423,22 @@ Text mode retains its cell buffer and updates affected rows instead of
 rebuilding the desktop.
 
 Two 512-entry pane caches occupy about 25 KiB. The copy fallback buffer occupies
-2 KiB outside DGROUP, cell buffers total 9,600 bytes, and the runtime stack is
-8 KiB. Fonts, Help, About artwork, drive sprites, message tables
-and fixed Huffman tables live in immutable segments outside DGROUP; there is
-no duplicate font cache. The medium memory model permits separate code
+2 KiB outside DGROUP. Video initialization allocates both cell buffers in a
+single 9,600-byte far heap block and retains them across mode changes and
+shell sessions. The runtime stack is 8 KiB. Fonts, Help, About artwork,
+drive sprites, message tables and fixed Huffman tables live in immutable
+segments outside DGROUP. There is no duplicate font cache. The medium memory model permits separate code
 segments while retaining near pointers for ordinary data. Executable size and
 near-heap headroom vary by build; inspect `build/NW.EXE` and run
 `python3 tools/check_memory.py build/NW.MAP` for the linked build's figures.
 **Allow at least 256 KiB free conventional memory.** Archive browsing, codecs
 and external shells/editors can need additional memory; ZIP inflation alone
 allocates roughly 40 KiB in the far heap. The build checks that near data plus
-the actual stack leave at least 2 KiB of the 64 KiB data segment for stdio and
-other near-heap use. This check does not certify the total conventional-memory
-requirement of every operation.
+the actual stack leave at least 8 KiB of the 64 KiB data segment for the near
+heap. Turbo C uses part of that space to copy the DOS environment before
+calling `main`. The remainder is available for stdio and other allocations.
+This check does not certify the total conventional-memory requirement of every
+operation.
 Detailed VRAM/cell/refresh counters are enabled only in diagnostic test builds.
 The instruction target is 8086/8088; physical 4.77 MHz IBM 5150 performance and
 CGA snow behavior still need hardware testing.

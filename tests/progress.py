@@ -52,7 +52,7 @@ int main(int argc, char **argv)
 {
     unsigned long before;
     (void)argc;
-    video_init(); assert(video_set(atoi(argv[1])));
+    assert(video_init()); assert(video_set(atoi(argv[1])));
     begin_operation(); copy_progress=1; total_files=2; total_bytes=2000;
     operation_current_bytes=operation_transferred=250;
     assert(operation_ui("D:\\LONG_DIRECTORY\\FIRST_FILE.BIN",250,1000)); test_capture();
@@ -101,7 +101,16 @@ int main(int argc, char **argv)
     bios_at=0; bios_count=2; bios_keys[0]=0x4800; bios_keys[1]=27;
     assert(!operation_ui("D:\\SMALL.E",0,10));
     assert(pending_count==1 && key_read()==0x4800);
-    end_operation(); video_restore(); puts("PASS: differential copy dialog"); return 0;
+    end_operation();
+    /* After a shell round trip, exercise the last cell of each mode and
+     * ensure a one-cell update reaches the previous grid at the same offset. */
+    video_restore(); video_resume();
+    video_clear(COLOR_NORMAL); video_flush();
+    before=video_bytes;
+    video_put(NW_COLS-1,video_rows-1,'X',COLOR_ACTIVE); video_flush();
+    assert(video_bytes>before);
+    before=video_bytes; video_flush(); assert(video_bytes==before);
+    video_restore(); video_free(); puts("PASS: differential copy dialog"); return 0;
 }
 '''
 (work/'PROGRESS.C').write_bytes(program.replace('\n', '\r\n').encode('ascii'))
